@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>蕃茄鐘</title>
+<style>
+  :root {
+    --focus-color: #e74c3c;
+    --short-color: #27ae60;
+    --long-color: #2980b9;
+    --bg: #fdf6f0;
+    --card-bg: #ffffff;
+    --text: #2c2c2c;
+    --muted: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    color: var(--text);
+    transition: background 0.4s ease;
+  }
+  .card {
+    background: var(--card-bg);
+    border-radius: 24px;
+    padding: 40px 48px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.08);
+    text-align: center;
+    width: 360px;
+    max-width: 90vw;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 24px;
+    letter-spacing: 2px;
+  }
+  .modes {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+  .mode-btn {
+    border: none;
+    background: #f0f0f0;
+    color: var(--muted);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .mode-btn.active {
+    color: #fff;
+    font-weight: 600;
+  }
+  .mode-btn[data-mode="focus"].active { background: var(--focus-color); }
+  .mode-btn[data-mode="short"].active { background: var(--short-color); }
+  .mode-btn[data-mode="long"].active { background: var(--long-color); }
+
+  .timer {
+    font-size: 72px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    margin: 8px 0 8px;
+    transition: color 0.4s ease;
+  }
+  .session-label {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 28px;
+  }
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .controls button {
+    border: none;
+    padding: 12px 28px;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+  .controls button:active { transform: scale(0.95); }
+  #startPause {
+    background: var(--focus-color);
+    color: #fff;
+    min-width: 110px;
+  }
+  #reset {
+    background: #f0f0f0;
+    color: var(--text);
+  }
+  .rounds {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .tomatoes {
+    margin-top: 6px;
+    font-size: 18px;
+    letter-spacing: 4px;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>🍅 蕃茄鐘</h1>
+
+    <div class="modes">
+      <button class="mode-btn active" data-mode="focus" data-minutes="25">專注 25</button>
+      <button class="mode-btn" data-mode="short" data-minutes="5">短休息 5</button>
+      <button class="mode-btn" data-mode="long" data-minutes="15">長休息 15</button>
+    </div>
+
+    <div class="timer" id="timer">25:00</div>
+    <div class="session-label" id="sessionLabel">準備開始專注</div>
+
+    <div class="controls">
+      <button id="startPause">開始</button>
+      <button id="reset">重設</button>
+    </div>
+
+    <div class="rounds">已完成蕃茄鐘：<span id="count">0</span></div>
+    <div class="tomatoes" id="tomatoes"></div>
+  </div>
+
+<audio id="chime" preload="auto">
+  <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+
+<script>
+(function () {
+  const MODES = {
+    focus: { minutes: 25, color: '#e74c3c', label: '專注中，加油！' },
+    short: { minutes: 5,  color: '#27ae60', label: '短暫休息一下' },
+    long:  { minutes: 15, color: '#2980b9', label: '好好放鬆的長休息' },
+  };
+
+  let currentMode = 'focus';
+  let totalSeconds = MODES[currentMode].minutes * 60;
+  let remaining = totalSeconds;
+  let timerId = null;
+  let running = false;
+  let completedCount = 0;
+
+  const timerEl = document.getElementById('timer');
+  const sessionLabelEl = document.getElementById('sessionLabel');
+  const startPauseBtn = document.getElementById('startPause');
+  const resetBtn = document.getElementById('reset');
+  const countEl = document.getElementById('count');
+  const tomatoesEl = document.getElementById('tomatoes');
+  const modeBtns = document.querySelectorAll('.mode-btn');
+  const chime = document.getElementById('chime');
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function render() {
+    timerEl.textContent = formatTime(remaining);
+    timerEl.style.color = MODES[currentMode].color;
+    sessionLabelEl.textContent = MODES[currentMode].label;
+    document.title = `${formatTime(remaining)} - 蕃茄鐘`;
+    countEl.textContent = completedCount;
+    tomatoesEl.textContent = '🍅'.repeat(Math.min(completedCount, 12));
+  }
+
+  function switchMode(mode, autoStart) {
+    currentMode = mode;
+    totalSeconds = MODES[mode].minutes * 60;
+    remaining = totalSeconds;
+    modeBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
+    pause();
+    render();
+    if (autoStart) start();
+  }
+
+  function tick() {
+    remaining--;
+    if (remaining <= 0) {
+      finishSession();
+      return;
+    }
+    render();
+  }
+
+  function finishSession() {
+    pause();
+    chime.play().catch(() => {});
+    if (currentMode === 'focus') {
+      completedCount++;
+      const nextMode = completedCount % 4 === 0 ? 'long' : 'short';
+      switchMode(nextMode, false);
+    } else {
+      switchMode('focus', false);
+    }
+    render();
+    if (Notification && Notification.permission === 'granted') {
+      new Notification('蕃茄鐘', { body: MODES[currentMode].label });
+    }
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    startPauseBtn.textContent = '暫停';
+    timerId = setInterval(tick, 1000);
+  }
+
+  function pause() {
+    running = false;
+    clearInterval(timerId);
+    startPauseBtn.textContent = '開始';
+  }
+
+  function toggleStartPause() {
+    if (running) {
+      pause();
+    } else {
+      start();
+    }
+  }
+
+  function reset() {
+    pause();
+    remaining = totalSeconds;
+    render();
+  }
+
+  startPauseBtn.addEventListener('click', toggleStartPause);
+  resetBtn.addEventListener('click', reset);
+
+  modeBtns.forEach(btn => {
+    btn.addEventListener('click', () => switchMode(btn.dataset.mode, false));
+  });
+
+  if (window.Notification && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
